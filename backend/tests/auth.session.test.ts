@@ -108,6 +108,8 @@ describe('session, csrf and origin', () => {
 
   it('evaluates the role on every request', async () => {
     const u = await createUser(owner, { roleKey: 'super_admin' });
+    // The database refuses to demote the last active Super Admin, so keep another one.
+    await createUser(owner, { roleKey: 'super_admin' });
     const local = await createApp({
       env: testEnv(),
       modulesDir: path.resolve(import.meta.dirname, 'fixtures', 'authModules'),

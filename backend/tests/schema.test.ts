@@ -99,12 +99,23 @@ describe('seed data', () => {
   it('keeps denied permissions out of lower roles', async () => {
     const denied = await owner.query<{ key: string; permission_key: string }>(
       `SELECT r.key, rp.permission_key FROM role_permissions rp JOIN roles r ON r.id = rp.role_id
-       WHERE (r.key = 'it_admin' AND (rp.permission_key LIKE 'users.%' OR rp.permission_key LIKE 'settings.%'
+       WHERE (r.key = 'it_admin' AND (rp.permission_key IN ('users.delete') OR rp.permission_key LIKE 'roles.%' OR rp.permission_key LIKE 'settings.%'
               OR rp.permission_key LIKE 'audit.%' OR rp.permission_key = 'approvals.decide'))
           OR (r.key = 'it_manager' AND (rp.permission_key ~ '\\.(create|update|manage|status|import|bulk_update)$'))
           OR (r.key = 'viewer' AND rp.permission_key LIKE 'audit.%')`,
     );
     expect(denied.rows).toEqual([]);
+  });
+  it('lets IT Admin view and manage users, and only Super Admin delete them', async () => {
+    const r = await owner.query<{ key: string; permission_key: string }>(
+      `SELECT r.key, rp.permission_key FROM role_permissions rp JOIN roles r ON r.id = rp.role_id
+       WHERE rp.permission_key LIKE 'users.%'`,
+    );
+    const by = (k: string) => r.rows.filter((x) => x.key === k).map((x) => x.permission_key).sort();
+    expect(by('super_admin')).toEqual(['users.delete', 'users.manage', 'users.view']);
+    expect(by('it_admin')).toEqual(['users.manage', 'users.view']);
+    expect(by('it_manager')).toEqual([]);
+    expect(by('viewer')).toEqual([]);
   });
 
   it('seeds six categories with counters at 0', async () => {

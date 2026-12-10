@@ -41,6 +41,7 @@ INSERT INTO permissions (key, group_name, description) VALUES
   ('audit.export', 'audit', 'Export audit logs'),
   ('users.view', 'users', 'View users'),
   ('users.manage', 'users', 'Manage users'),
+  ('users.delete', 'users', 'Delete users'),
   ('roles.view', 'roles', 'View roles and permissions'),
   ('roles.manage', 'roles', 'Manage role permissions'),
   ('settings.view', 'settings', 'View settings'),

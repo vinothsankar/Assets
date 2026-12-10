@@ -1,27 +1,37 @@
-import { Router, type Request } from 'express';
+import { Router, type NextFunction, type Request, type Response } from 'express';
 import { z } from 'zod';
 import { recordAudit } from '../../core/audit.js';
 import { AppError } from '../../core/errors.js';
 import { hashPassword } from '../../core/password.js';
 import { validate } from '../../core/validate.js';
 import { withTx, type Tx } from '../../db/tx.js';
+import {
+  ROLE_KEYS,
+  assertCan,
+  assertCanAssignRole,
+  assertCanCreate,
+  assignableRoles,
+  canCreateUsers,
+  capabilities,
+  type PolicyActor,
+} from '../../domain/userPolicy.js';
 import { requirePermission } from '../../middleware/requirePermission.js';
 import { appPool } from '../../middleware/session.js';
 
 /**
- * User management (Super_Admin). There are deliberately no endpoints to create, edit or
- * delete roles or their permission sets; roles are fixed and seeded.
+ * User management. Authorization lives in src/domain/userPolicy.ts (permission keys plus the role
+ * hierarchy); this file only validates input, calls the policy, writes the data and the audit entry.
+ * There are deliberately no endpoints to create, edit or delete roles or their permission sets.
  */
 const router = Router();
 
-const ROLE_KEYS = ['super_admin', 'it_admin', 'it_manager', 'viewer'] as const;
 const LAST_ADMIN_MSG = 'At least one active Super_Admin is required';
 
 const idParams = z.object({ id: z.string().uuid('User id is invalid') });
 const email = z.string().trim().toLowerCase().email('Email is invalid').max(254);
-const fullName = z.string().trim().min(1, 'Full name is required').max(200);
-const password = z.string().min(12, 'Password must be at least 12 characters').max(128);
-const roleKey = z.enum(ROLE_KEYS);
+const fullName = z.string().trim().min(1, 'Full name is required').max(200, 'Full name must be at most 200 characters');
+const password = z.string().min(12, 'Password must be at least 12 characters').max(128, 'Password must be at most 128 characters');
+const roleKey = z.enum(ROLE_KEYS, 'Role is invalid');
 
 const createBody = z.object({ email, fullName, roleKey, password }).strict();
 const updateBody = z
@@ -64,7 +74,30 @@ async function loadUser(db: Queryable, id: string, lock = false): Promise<UserRo
   return rows[0];
 }
 
-/** Serializes changes that could remove the last active Super_Admin. */
+const actorOf = (req: Request): PolicyActor => ({
+  id: req.auth!.user.id,
+  roleKey: req.auth!.user.roleKey,
+  permissions: req.auth!.permissions,
+});
+
+/** Row as returned to the browser: what the signed-in user may do to it is decided here, once. */
+const present = (actor: PolicyActor, u: UserRow) => ({
+  ...u,
+  isSelf: u.id === actor.id,
+  capabilities: capabilities(actor, u),
+});
+
+/** Runs a policy check and logs a refused attempt (with who, what and which target). */
+function guard(req: Request, check: () => void, action: string, targetId?: string): void {
+  try {
+    check();
+  } catch (err) {
+    req.log?.warn({ userId: req.auth!.user.id, action, targetId }, 'user management action refused');
+    throw err;
+  }
+}
+
+/** Serializes changes that could remove the last active Super Admin (same key as the DB trigger). */
 async function lockSuperAdminChanges(tx: Tx): Promise<void> {
   await tx.query(`SELECT pg_advisory_xact_lock(hashtext('itam.super-admin-guard'))`);
 }
@@ -114,6 +147,7 @@ router.get('/roles', requirePermission('roles.view'), async (req, res, next) => 
 router.get('/', requirePermission('users.view'), validate({ query: listQuery }), async (req, res, next) => {
   try {
     const q = req.query as unknown as z.infer<typeof listQuery>;
+    const actor = actorOf(req);
     const params = [
       q.q ? `%${q.q.replace(/[\\%_]/g, '\\$&')}%` : null,
       q.roleKey ?? null,
@@ -130,7 +164,19 @@ router.get('/', requirePermission('users.view'), validate({ query: listQuery }),
       `${SELECT_USER} ${where} ORDER BY lower(u.full_name), u.id LIMIT $4 OFFSET $5`,
       [...params, q.pageSize, (q.page - 1) * q.pageSize],
     );
-    res.json({ data: rows, page: q.page, pageSize: q.pageSize, total: Number(total.rows[0]?.n ?? 0) });
+    const names = await pool.query<{ key: string; name: string }>('SELECT key, name FROM roles');
+    const nameOf = new Map(names.rows.map((r) => [r.key, r.name]));
+    res.json({
+      data: rows.map((u) => present(actor, u)),
+      page: q.page,
+      pageSize: q.pageSize,
+      total: Number(total.rows[0]?.n ?? 0),
+      policy: {
+        canCreate: canCreateUsers(actor),
+        assignableRoles: assignableRoles(actor).map((key) => ({ key, name: nameOf.get(key) ?? key })),
+        roles: ROLE_KEYS.map((key) => ({ key, name: nameOf.get(key) ?? key })),
+      },
+    });
   } catch (err) {
     next(err);
   }
@@ -138,7 +184,7 @@ router.get('/', requirePermission('users.view'), validate({ query: listQuery }),
 
 router.get('/:id', requirePermission('users.view'), validate({ params: idParams }), async (req, res, next) => {
   try {
-    res.json(await loadUser(appPool(req), req.params.id as string));
+    res.json(present(actorOf(req), await loadUser(appPool(req), req.params.id as string)));
   } catch (err) {
     next(err);
   }
@@ -147,6 +193,11 @@ router.get('/:id', requirePermission('users.view'), validate({ params: idParams 
 router.post('/', requirePermission('users.manage'), validate({ body: createBody }), async (req, res, next) => {
   try {
     const b = req.body as z.infer<typeof createBody>;
+    const actor = actorOf(req);
+    guard(req, () => {
+      assertCanCreate(actor);
+      assertCanAssignRole(actor, b.roleKey);
+    }, 'user_create');
     const passwordHash = await hashPassword(b.password);
     const created = await withTx(appPool(req), async (tx) => {
       const role = await tx.query<{ id: string }>('SELECT id FROM roles WHERE key = $1', [b.roleKey]);
@@ -168,7 +219,7 @@ router.post('/', requirePermission('users.manage'), validate({ body: createBody 
     }).catch((err: unknown) => {
       throw isUniqueViolation(err) ? emailTaken() : err;
     });
-    res.status(201).json(created);
+    res.status(201).json(present(actor, created));
   } catch (err) {
     next(err);
   }
@@ -182,8 +233,10 @@ router.patch(
     try {
       const b = req.body as z.infer<typeof updateBody>;
       const id = req.params.id as string;
+      const actor = actorOf(req);
       const updated = await withTx(appPool(req), async (tx) => {
         const before = await loadUser(tx, id, true);
+        guard(req, () => assertCan(actor, before, 'edit'), 'user_update', id);
         await tx.query(
           `UPDATE users SET email = COALESCE($2, email), full_name = COALESCE($3, full_name),
                   updated_at = now(), version = version + 1 WHERE id = $1`,
@@ -202,7 +255,7 @@ router.patch(
       }).catch((err: unknown) => {
         throw isUniqueViolation(err) ? emailTaken() : err;
       });
-      res.json(updated);
+      res.json(present(actor, updated));
     } catch (err) {
       next(err);
     }
@@ -217,9 +270,14 @@ router.put(
     try {
       const { roleKey: newRole } = req.body as z.infer<typeof roleBody>;
       const id = req.params.id as string;
+      const actor = actorOf(req);
       const updated = await withTx(appPool(req), async (tx) => {
         await lockSuperAdminChanges(tx);
         const before = await loadUser(tx, id, true);
+        guard(req, () => {
+          assertCan(actor, before, 'changeRole');
+          assertCanAssignRole(actor, newRole);
+        }, 'user_role_change', id);
         if (before.roleKey === newRole) return before;
         if (before.roleKey === 'super_admin' && before.isActive) await assertAnotherActiveSuperAdmin(tx, id);
         await tx.query(
@@ -227,6 +285,7 @@ router.put(
                   version = version + 1 WHERE id = $1`,
           [id, newRole],
         );
+        // The session middleware reads the role on every request, so the change applies immediately.
         const after = await loadUser(tx, id);
         await recordAudit(tx, {
           ...meta(req),
@@ -238,7 +297,7 @@ router.put(
         });
         return after;
       });
-      res.json(updated);
+      res.json(present(actor, updated));
     } catch (err) {
       next(err);
     }
@@ -246,12 +305,14 @@ router.put(
 );
 
 function setActive(active: boolean) {
-  return async (req: Request, res: import('express').Response, next: import('express').NextFunction) => {
+  return async (req: Request, res: Response, next: NextFunction) => {
     try {
       const id = req.params.id as string;
+      const actor = actorOf(req);
       const updated = await withTx(appPool(req), async (tx) => {
         await lockSuperAdminChanges(tx);
         const before = await loadUser(tx, id, true);
+        guard(req, () => assertCan(actor, before, 'changeStatus'), active ? 'user_activate' : 'user_deactivate', id);
         if (before.isActive === active) return before;
         if (!active && before.roleKey === 'super_admin') await assertAnotherActiveSuperAdmin(tx, id);
         await tx.query('UPDATE users SET is_active = $2, updated_at = now(), version = version + 1 WHERE id = $1', [
@@ -272,7 +333,7 @@ function setActive(active: boolean) {
         });
         return after;
       });
-      res.json(updated);
+      res.json(present(actor, updated));
     } catch (err) {
       next(err);
     }
@@ -295,9 +356,11 @@ router.post(
     try {
       const { newPassword } = req.body as z.infer<typeof resetBody>;
       const id = req.params.id as string;
+      const actor = actorOf(req);
       const hash = await hashPassword(newPassword);
       await withTx(appPool(req), async (tx) => {
         const user = await loadUser(tx, id, true);
+        guard(req, () => assertCan(actor, user, 'resetPassword'), 'user_password_reset', id);
         await tx.query(
           `UPDATE users SET password_hash = $2, must_change_password = true, failed_login_count = 0,
                   locked_until = NULL, updated_at = now(), version = version + 1 WHERE id = $1`,
@@ -318,5 +381,41 @@ router.post(
     }
   },
 );
+
+/**
+ * Permanent delete (Super Admin only). Accounts that have done anything (created or assigned assets,
+ * written history, and so on) are kept for the record: deactivate them instead.
+ */
+router.delete('/:id', requirePermission('users.delete'), validate({ params: idParams }), async (req, res, next) => {
+  try {
+    const id = req.params.id as string;
+    const actor = actorOf(req);
+    await withTx(appPool(req), async (tx) => {
+      await lockSuperAdminChanges(tx);
+      const user = await loadUser(tx, id, true);
+      guard(req, () => assertCan(actor, user, 'delete'), 'user_delete', id);
+      if (user.roleKey === 'super_admin' && user.isActive) await assertAnotherActiveSuperAdmin(tx, id);
+      await recordAudit(tx, {
+        ...meta(req),
+        action: 'user_delete',
+        recordType: 'user',
+        recordId: id,
+        previousValue: snapshot(user),
+      });
+      await tx.query('DELETE FROM sessions WHERE user_id = $1', [id]);
+      await tx.query('DELETE FROM password_reset_tokens WHERE user_id = $1', [id]);
+      await tx.query('DELETE FROM notification_states WHERE user_id = $1', [id]);
+      await tx.query('DELETE FROM users WHERE id = $1', [id]);
+    }).catch((err: unknown) => {
+      if ((err as { code?: string })?.code === '23503') {
+        throw AppError.conflict('USER_HAS_ACTIVITY', 'This user has recorded activity and cannot be deleted. Deactivate the account instead.');
+      }
+      throw err;
+    });
+    res.status(204).end();
+  } catch (err) {
+    next(err);
+  }
+});
 
 export default router;

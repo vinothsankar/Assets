@@ -174,6 +174,8 @@ async function initDatabase() {
 }
 
 let missing = await missingTables();
+// --init also runs when tables exist: db:setup is idempotent and applies new migrations and seed changes.
+if (args.has('--init') && Array.isArray(missing) && missing.length === 0) await initDatabase();
 if (!Array.isArray(missing) || missing.length > 0) {
   const reason = Array.isArray(missing) ? `missing tables: ${missing.join(', ')}` : `cannot query the database (${missing.error})`;
   if (!args.has('--init')) {

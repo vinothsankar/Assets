@@ -124,6 +124,28 @@ Sign in with those credentials, then change the password from "Change password" 
 
 Uploaded files are in the `itam_app-data` volume; back it up too if you use local storage.
 
+## User management and roles
+
+**User Management** (sidebar) lists accounts with search, role and status filters. Create, edit, activate, deactivate, reset password and delete are offered only when you are allowed to do them to that account.
+
+| | Super Admin | IT Admin | IT Manager, Viewer |
+|---|---|---|---|
+| Open User Management | yes | yes | no |
+| Create users | any role | IT Manager and Viewer only | no |
+| Edit, change role, activate, deactivate, reset password | any other user | IT Manager and Viewer accounts only | no |
+| Delete users | yes (accounts with no recorded activity) | no | no |
+| Assign the Super Admin role | yes | no | no |
+
+Rules that apply to everyone:
+- Nobody can change their own role, deactivate, delete or reset their own password here (use "Change password"). A Super Admin may still edit their own name and email.
+- The last active Super Admin can never be deactivated, demoted or deleted. The API checks this, and a database trigger enforces it even for direct SQL.
+- Deleting is permanent and only possible for accounts that have not recorded any activity (no assets created, assignments made and so on). For all others, deactivate the account. Deactivating ends the user's sessions at once.
+- A new user, and a user whose password was reset, must change the password at next sign-in. Passwords are hashed with argon2id and are 12 to 128 characters.
+- Every action is written to the audit log (who, what, which account, when). Passwords are never logged. Refused attempts are written to the server log.
+
+Where the rules live: `backend/src/domain/userPolicy.ts` is the only place that decides who may do what. The API enforces it on every request, and sends the browser a list of allowed actions for each account (`capabilities`) and the roles the signed-in user may assign. The web app only shows or hides controls from that list; it contains no role checks of its own. The permission keys (`users.view`, `users.manage`, `users.delete`) are granted to roles in `backend/src/db/seeds`. Roles themselves are fixed and cannot be edited.
+
+After updating an existing installation, restart it so the new migration and permissions are applied: `docker compose up -d` after rebuilding the image (the container applies them at startup), or `.\start.ps1 --init` without Docker.
 ## Tests and release gate
 
 - `npm test` in `backend/` and `frontend/`

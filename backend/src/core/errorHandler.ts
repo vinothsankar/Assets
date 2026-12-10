@@ -58,6 +58,9 @@ export function mapPgError(err: unknown): AppError | null {
       if (err.message === 'ILLEGAL_STATUS_TRANSITION') {
         return new AppError(409, 'ILLEGAL_STATUS_TRANSITION', 'The status change is not allowed');
       }
+      if (err.message === 'LAST_SUPER_ADMIN') {
+        return new AppError(409, 'LAST_SUPER_ADMIN', 'At least one active Super_Admin is required');
+      }
       return null;
     case '42501':
       return new AppError(403, 'FORBIDDEN', 'The operation is not permitted');
