@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { appUrlFromEnv } from '../db/dbConfig.js';
 
 const bool = z
   .enum(['true', 'false'])
@@ -43,6 +44,8 @@ export const envSchema = z.object({
   S3_FORCE_PATH_STYLE: bool.optional(),
   // Notification scheduler period in minutes (requirement 10.6: every 15 minutes).
   NOTIFICATION_INTERVAL_MINUTES: z.coerce.number().int().min(1).max(1440).default(15),
+  // Directory with the built web app. When set, the API also serves the SPA (single-container deployment).
+  STATIC_DIR: z.string().min(1).optional(),
   MAX_UPLOAD_BYTES: z.coerce.number().int().min(1024).max(100 * 1024 * 1024).default(10 * 1024 * 1024),
 }).superRefine((v, ctx) => {
   if (v.STORAGE_DRIVER === 's3' && !v.S3_BUCKET) {
@@ -54,7 +57,7 @@ export type Env = z.infer<typeof envSchema>;
 
 /** Returns the names of invalid variables (never their values). */
 export function invalidEnvNames(source: NodeJS.ProcessEnv): string[] | null {
-  const result = envSchema.safeParse(source);
+  const result = envSchema.safeParse(withDerivedDatabaseUrl(source));
   if (result.success) return null;
   const names = new Set(result.error.issues.map((i) => String(i.path[0] ?? '(unknown)')));
   return [...names];
@@ -65,7 +68,14 @@ export function parseEnv(source: NodeJS.ProcessEnv): Env {
   if (names) {
     throw new EnvValidationError(names);
   }
-  return envSchema.parse(source);
+  return envSchema.parse(withDerivedDatabaseUrl(source));
+}
+
+/** DATABASE_URL wins; otherwise it is built from DB_HOST, DB_PORT, DB_NAME and DB_APP_PASSWORD. */
+function withDerivedDatabaseUrl(source: NodeJS.ProcessEnv): NodeJS.ProcessEnv {
+  if (source.DATABASE_URL) return source;
+  const url = appUrlFromEnv(source);
+  return url ? { ...source, DATABASE_URL: url } : source;
 }
 
 export class EnvValidationError extends Error {

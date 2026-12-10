@@ -35,6 +35,10 @@ if (existsSync(envFile)) {
 } else {
   log('backend/.env not found, using development defaults.');
 }
+if (!env.DATABASE_URL && env.DB_HOST && env.DB_APP_PASSWORD) {
+  const c = encodeURIComponent;
+  env.DATABASE_URL = `postgres://itam_app:${c(env.DB_APP_PASSWORD)}@${env.DB_HOST}:${env.DB_PORT || 5432}/${c(env.DB_NAME || 'itam')}`;
+}
 env.DATABASE_URL ??= 'postgres://itam_app:itam_app_dev@localhost:54320/itam';
 env.PORT ??= '3000';
 env.CORS_ORIGINS ??= 'http://localhost:5173';
@@ -95,7 +99,28 @@ const isLocalDevDb = ['localhost', '127.0.0.1'].includes(dbUrl.hostname) && (dbU
 
 log(`Checking database connection ${masked}`);
 if (!(await canConnect())) {
-  if (!isLocalDevDb) fail(`Cannot connect to the database at ${masked}. Check DATABASE_URL and that the server is running.`);
+  if (!isLocalDevDb) {
+    // Remote database (for example a Postgres container). On the first run the application login
+    // does not exist yet, so with --init accept a reachable admin connection and let db:setup create it.
+    let ready = false;
+    if (args.has('--init') && env.ADMIN_DATABASE_URL) {
+      log('Application login not available yet; waiting for the database server (ADMIN_DATABASE_URL)...');
+      for (let i = 0; i < 30 && !ready; i++) {
+        const admin = new Client({ connectionString: env.ADMIN_DATABASE_URL, connectionTimeoutMillis: 2000 });
+        try {
+          await admin.connect();
+          await admin.end();
+          ready = true;
+        } catch {
+          await new Promise((r) => setTimeout(r, 1000));
+        }
+      }
+    }
+    if (!ready) {
+      fail(`Cannot connect to the database at ${masked}. Check DATABASE_URL and that the server is running (on a new database use --init with ADMIN_DATABASE_URL).`);
+    }
+  }
+  if (isLocalDevDb) {
   log('Dev database is not running, starting the embedded PostgreSQL...');
   spawnTracked('db', process.execPath, ['scripts/dev-db.mjs'], backend);
   let up = false;
@@ -116,6 +141,7 @@ if (!(await canConnect())) {
   }
   if (!up) fail('The embedded database did not become ready within 60 seconds.');
   if (up === 'admin-only') log('Database server is up, but the application login does not work yet (db:setup not run).');
+  }
 }
 
 const REQUIRED = [
@@ -176,7 +202,7 @@ const api = spawnTracked('api', process.execPath, [tsx, 'src/server.ts'], backen
 const procs = [['api', api]];
 if (!args.has('--no-web')) {
   const vite = path.join(frontend, 'node_modules', 'vite', 'bin', 'vite.js');
-  procs.push(['web', spawnTracked('web', process.execPath, [vite, '--port', '5173', '--strictPort'], frontend)]);
+  procs.push(['web', spawnTracked('web', process.execPath, [vite, '--port', '5173', '--strictPort', ...(env.VITE_HOST ? ['--host', env.VITE_HOST] : [])], frontend)]);
 }
 for (const [name, child] of procs) {
   child.on('exit', (code) => {

@@ -3,9 +3,8 @@ import path from 'node:path';
 import { runner } from 'node-pg-migrate';
 import pg from 'pg';
 
-export const DEFAULT_DB_NAME = 'itam';
-export const OWNER_ROLE = 'itam_owner';
-export const APP_ROLE = 'itam_app';
+import { APP_ROLE, DEFAULT_DB_NAME, OWNER_ROLE } from './dbConfig.js';
+export { APP_ROLE, DEFAULT_DB_NAME, OWNER_ROLE };
 export const MIGRATIONS_TABLE = 'pgmigrations';
 /** Tables the application role may only read and insert into (Requirement 13.3). */
 export const APPEND_ONLY_TABLES = ['audit_logs', 'asset_history'] as const;

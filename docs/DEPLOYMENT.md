@@ -1,4 +1,4 @@
-﻿# Deployment and operations
+# Deployment and operations
 
 All npm scripts below are defined in `backend/package.json` and `frontend/package.json`. There is no root `package.json`; run each command in the directory shown.
 
@@ -97,18 +97,13 @@ npm run restore -- backups\itam-2025-01-01.dump postgres://postgres:postgres@loc
 
 ## 6. Container deployment
 
-Files: `docker-compose.yml` and `deploy.env.example` at the repository root. Services: `postgres` (17), `db-setup` (one-shot roles, migrations, seed), `backend`, `frontend` (served on `WEB_PORT`, default 8080), and `backup` (scheduled `pg_dump`).
+One `Dockerfile` with `dev` and `prod` targets, one `docker-compose.yml` and one root `.env` (copy `.env.example`). Build and run are separate commands; the full instructions, the variables, automatic database initialization and the default admin are in the root [README.md](../README.md#docker).
 
-```powershell
-copy deploy.env.example .env     # set POSTGRES_PASSWORD, ITAM_OWNER_PASSWORD, ITAM_APP_PASSWORD
-docker compose up -d --build
-docker compose run --rm backend npx tsx scripts/create-admin.ts --email you@example.com --password '<12+ chars>'
-```
+Operator notes:
 
-Open `http://localhost:8080` (or your `WEB_PORT`). Optional variables in `.env`: `WEB_PORT`, `CORS_ORIGINS`, `COOKIE_SECURE`, `BACKUP_RETENTION_DAYS`, `BACKUP_INTERVAL_HOURS`. The stack speaks plain HTTP; put a TLS terminator in front and set `COOKIE_SECURE=true`.
-
-Volumes: `pgdata` (database), `storage` (uploaded files), `backups` (dumps). The `backup` container uses the `pg_dump` available in the backend image. To restore, run `restore.ts` in a backend container with the `backups` volume mounted, as in section 5.
-
+- The app container initializes the database on every start (idempotent) and only then starts the server. The server process does not receive the superuser, owner or admin passwords.
+- `docker compose` uses `pull_policy: never`: it runs the image you built and never builds or pulls.
+- Back up with `docker compose exec -T db pg_dump -U postgres -d itam -Fc > itam.dump`. The `backup.ts` and `restore.ts` scripts in `backend/scripts` are for non-Docker setups.
 ## 7. Running tests
 
 ```powershell

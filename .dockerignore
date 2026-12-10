@@ -1,0 +1,21 @@
+# Build context is the repository root (docker build ... .); keep it small and free of secrets.
+.git
+.gitignore
+.kiro
+docs
+**/node_modules
+**/dist
+**/coverage
+**/.pgdata
+backend/storage
+backend/backups
+**/.env
+**/.env.*
+**/*.env
+!**/.env.example
+*.log
+Dockerfile*
+docker-compose*.yml
+backend/tests
+frontend/src/**/*.test.ts
+frontend/src/**/*.test.tsx

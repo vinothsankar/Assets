@@ -7,6 +7,7 @@ import { pinoHttp } from 'pino-http';
 import type { Env } from './config/env.js';
 import { createErrorHandler } from './core/errorHandler.js';
 import { createLogger } from './core/logger.js';
+import { serveWebApp } from './core/staticSite.js';
 import { DEFAULT_MODULES_DIR, registerModules } from './core/moduleLoader.js';
 import { csrf } from './middleware/csrf.js';
 import { changeNotifier } from './modules/notifications/changeNotifier.js';
@@ -31,7 +32,8 @@ export async function createApp(deps: AppDeps): Promise<Express> {
   app.locals.pool = deps.pool ?? new pg.Pool({ connectionString: env.DATABASE_URL, max: 10 });
 
   app.use(requestId);
-  app.use(pinoHttp({ logger, genReqId: (req) => req.id }));
+  // Health checks run every few seconds; logging each one only adds noise.
+  app.use(pinoHttp({ logger, genReqId: (req) => req.id, autoLogging: { ignore: (req) => req.url === '/api/health' } }));
   app.use(
     helmet({
       frameguard: { action: 'deny' },
@@ -65,6 +67,7 @@ export async function createApp(deps: AppDeps): Promise<Express> {
   });
 
   await registerModules(app, deps.modulesDir ?? DEFAULT_MODULES_DIR);
+  if (env.STATIC_DIR) serveWebApp(app, env.STATIC_DIR);
 
   app.use((req, res) => {
     res.status(404).json({

@@ -1,89 +1,79 @@
-# Container deployment. Usage:
-#   cp deploy.env.example .env   (set the passwords)
-#   docker compose up -d --build
-#   docker compose run --rm backend npx tsx scripts/create-admin.ts --email you@example.com --password '<12+ chars>'
-# The web app is served at http://localhost:${WEB_PORT:-8080}. Put a TLS terminator in front and
-# set COOKIE_SECURE=true (default here is false because this stack speaks plain HTTP).
+# Run (never builds; build the image first, see README.md):
+#   docker build --target prod -t app:prod .     then   docker compose up -d
+#   docker build --target dev  -t app:dev  .     then   docker compose up -d      (COMPOSE_PROFILES=dev in .env)
+# All configuration comes from the root .env file (copy .env.example). Nothing is duplicated here.
+#
+# Database: choose ONE in .env.
+#   Docker container : COMPOSE_PROFILES=prod,db   and DB_HOST=db
+#   Installed Postgres: COMPOSE_PROFILES=prod      and DB_HOST=host.docker.internal (or another host)
+name: itam
 
-x-backend: &backend
-  build: ./backend
+x-app: &app
   restart: unless-stopped
-  environment: &backend-env
-    NODE_ENV: production
-    PORT: 3000
-    CORS_ORIGINS: ${CORS_ORIGINS:-http://localhost:8080}
-    COOKIE_SECURE: ${COOKIE_SECURE:-false}
-    STORAGE_DRIVER: local
-    STORAGE_DIR: /data/storage
+  pull_policy: never          # use the locally built image; never pull or build implicitly
+  env_file: .env
+  # Start after the bundled database when it is enabled (profile 'db'); ignored when you use your own.
+  depends_on:
+    db:
+      condition: service_healthy
+      required: false
+  # Lets the container reach a Postgres installed on the host (needed on Linux; built in on Docker Desktop).
+  extra_hosts:
+    - "host.docker.internal:host-gateway"
+  stop_grace_period: 30s
+  cap_drop: [ALL]
+  security_opt: ["no-new-privileges:true"]
+  logging: &logging
+    driver: json-file
+    options: { max-size: "10m", max-file: "5" }
 
 services:
-  postgres:
+  # Bundled PostgreSQL. Only started when COMPOSE_PROFILES includes 'db'.
+  db:
     image: postgres:17-alpine
+    profiles: [db]
     restart: unless-stopped
     environment:
-      POSTGRES_USER: postgres
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD}
+      POSTGRES_USER: ${POSTGRES_USER:-postgres}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
+      POSTGRES_DB: postgres
+      POSTGRES_INITDB_ARGS: --encoding=${DB_ENCODING:-UTF8}
+      TZ: ${TZ:-UTC}
     volumes:
-      - pgdata:/var/lib/postgresql/data
+      - db-data:/var/lib/postgresql/data
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U postgres"]
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d postgres"]
       interval: 5s
       timeout: 5s
       retries: 20
+      start_period: 10s
+    logging: *logging
+    # No published ports: only the app container can reach the database.
 
-  # One-shot: creates roles and the database, runs migrations, grants and seeds. Safe to re-run.
-  db-setup:
-    <<: *backend
-    restart: "no"
-    command: ["npx", "tsx", "scripts/db-setup.ts"]
-    environment:
-      ADMIN_DATABASE_URL: postgres://postgres:${POSTGRES_PASSWORD}@postgres:5432/postgres
-      ITAM_OWNER_PASSWORD: ${ITAM_OWNER_PASSWORD:?set ITAM_OWNER_PASSWORD}
-      ITAM_APP_PASSWORD: ${ITAM_APP_PASSWORD:?set ITAM_APP_PASSWORD}
-    depends_on:
-      postgres:
-        condition: service_healthy
-
-  backend:
-    <<: *backend
-    environment:
-      <<: *backend-env
-      DATABASE_URL: postgres://itam_app:${ITAM_APP_PASSWORD}@postgres:5432/itam
-    volumes:
-      - storage:/data/storage
-    depends_on:
-      db-setup:
-        condition: service_completed_successfully
-    healthcheck:
-      test: ["CMD", "wget", "-qO-", "http://localhost:3000/api/health"]
-      interval: 15s
-      timeout: 5s
-      retries: 5
-
-  frontend:
-    build: ./frontend
-    restart: unless-stopped
+  # COMPOSE_PROFILES=prod (default)
+  app:
+    <<: *app
+    image: app:prod
+    profiles: [prod]
     ports:
-      - "${WEB_PORT:-8080}:80"
-    depends_on:
-      - backend
-
-  # Daily pg_dump (custom format) with 30-day retention. Restore: see docs/DEPLOYMENT.md.
-  backup:
-    <<: *backend
-    command: ["npx", "tsx", "scripts/backup.ts", "--schedule"]
-    environment:
-      DATABASE_URL: postgres://itam_owner:${ITAM_OWNER_PASSWORD}@postgres:5432/itam
-      BACKUP_DIR: /data/backups
-      BACKUP_RETENTION_DAYS: ${BACKUP_RETENTION_DAYS:-30}
-      BACKUP_INTERVAL_HOURS: ${BACKUP_INTERVAL_HOURS:-24}
+      - "${APP_PORT:-3000}:3000"
     volumes:
-      - backups:/data/backups
-    depends_on:
-      db-setup:
-        condition: service_completed_successfully
+      - app-data:/data
+
+  # COMPOSE_PROFILES=dev
+  app-dev:
+    <<: *app
+    image: app:dev
+    profiles: [dev]
+    ports:
+      - "${APP_PORT:-3000}:3000"
+      - "${DEV_WEB_PORT:-5173}:5173"
+    volumes:
+      - app-data:/app/backend/storage
+      # Edit code on the host; the web app reloads, restart the API with: docker compose restart app-dev
+      - ./backend/src:/app/backend/src
+      - ./frontend/src:/app/frontend/src
 
 volumes:
-  pgdata:
-  storage:
-  backups:
+  db-data:
+  app-data:
