@@ -4,5 +4,7 @@ dist
 storage/uploads
 backups
 coverage
-playwright-report
 .pgdata
+backend/storage
+
+backend/backups/

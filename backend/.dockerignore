@@ -1,0 +1,9 @@
+node_modules
+dist
+.env
+.pgdata
+storage
+backups
+tests
+coverage
+$f

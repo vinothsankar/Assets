@@ -1,0 +1,89 @@
+# Container deployment. Usage:
+#   cp deploy.env.example .env   (set the passwords)
+#   docker compose up -d --build
+#   docker compose run --rm backend npx tsx scripts/create-admin.ts --email you@example.com --password '<12+ chars>'
+# The web app is served at http://localhost:${WEB_PORT:-8080}. Put a TLS terminator in front and
+# set COOKIE_SECURE=true (default here is false because this stack speaks plain HTTP).
+
+x-backend: &backend
+  build: ./backend
+  restart: unless-stopped
+  environment: &backend-env
+    NODE_ENV: production
+    PORT: 3000
+    CORS_ORIGINS: ${CORS_ORIGINS:-http://localhost:8080}
+    COOKIE_SECURE: ${COOKIE_SECURE:-false}
+    STORAGE_DRIVER: local
+    STORAGE_DIR: /data/storage
+
+services:
+  postgres:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  # One-shot: creates roles and the database, runs migrations, grants and seeds. Safe to re-run.
+  db-setup:
+    <<: *backend
+    restart: "no"
+    command: ["npx", "tsx", "scripts/db-setup.ts"]
+    environment:
+      ADMIN_DATABASE_URL: postgres://postgres:${POSTGRES_PASSWORD}@postgres:5432/postgres
+      ITAM_OWNER_PASSWORD: ${ITAM_OWNER_PASSWORD:?set ITAM_OWNER_PASSWORD}
+      ITAM_APP_PASSWORD: ${ITAM_APP_PASSWORD:?set ITAM_APP_PASSWORD}
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  backend:
+    <<: *backend
+    environment:
+      <<: *backend-env
+      DATABASE_URL: postgres://itam_app:${ITAM_APP_PASSWORD}@postgres:5432/itam
+    volumes:
+      - storage:/data/storage
+    depends_on:
+      db-setup:
+        condition: service_completed_successfully
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://localhost:3000/api/health"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+
+  frontend:
+    build: ./frontend
+    restart: unless-stopped
+    ports:
+      - "${WEB_PORT:-8080}:80"
+    depends_on:
+      - backend
+
+  # Daily pg_dump (custom format) with 30-day retention. Restore: see docs/DEPLOYMENT.md.
+  backup:
+    <<: *backend
+    command: ["npx", "tsx", "scripts/backup.ts", "--schedule"]
+    environment:
+      DATABASE_URL: postgres://itam_owner:${ITAM_OWNER_PASSWORD}@postgres:5432/itam
+      BACKUP_DIR: /data/backups
+      BACKUP_RETENTION_DAYS: ${BACKUP_RETENTION_DAYS:-30}
+      BACKUP_INTERVAL_HOURS: ${BACKUP_INTERVAL_HOURS:-24}
+    volumes:
+      - backups:/data/backups
+    depends_on:
+      db-setup:
+        condition: service_completed_successfully
+
+volumes:
+  pgdata:
+  storage:
+  backups:
