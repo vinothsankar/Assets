@@ -52,6 +52,7 @@ export function PurchaseCreatePage() {
       vendorId: '',
       categoryId: '',
       name: '',
+      brand: '',
       model: '',
       specifications: '',
       quantity: '1',
@@ -133,7 +134,8 @@ export function PurchaseCreatePage() {
           <Err msg={errors.categoryId?.message} />
         </div>
         {text('name', 'Name', { maxLength: 200 })}
-        {text('model', 'Model', { maxLength: 100 })}
+        {text('brand', 'Brand', { maxLength: 100, placeholder: 'e.g. Dell' })}
+        {text('model', 'Model', { maxLength: 100, placeholder: 'e.g. Latitude 5440' })}
         {text('quantity', 'Quantity', { type: 'number', min: 1, max: MAX_QUANTITY, inputMode: 'numeric' })}
         {text('unitCost', 'Unit cost', { inputMode: 'decimal', placeholder: '0.00' })}
         {text('taxAmount', 'Tax amount', { inputMode: 'decimal', placeholder: '0.00' })}

@@ -73,7 +73,20 @@ describe('create purchase', () => {
     expect((await owner.query(`SELECT 1 FROM audit_logs WHERE action = 'purchase.create' AND record_id = $1`, [res.body.id])).rowCount).toBe(1);
   });
 
-  it('accepts the boundaries: quantity 1 and 500, cost 0.00 and 999999999.99, today', async () => {
+  it('copies brand, model and specifications onto every asset and returns them in the purchase detail', async () => {
+    const res = await admin
+      .post('/api/purchases')
+      .send(body({ quantity: 2, brand: 'Dell', model: 'Latitude 5440', specifications: 'i7, 16 GB, 512 GB SSD' }));
+    expect(res.status).toBe(201);
+    const rows = (await owner.query(`SELECT brand, model, specifications FROM assets`)).rows;
+    expect(rows).toHaveLength(2);
+    for (const r of rows) expect(r).toEqual({ brand: 'Dell', model: 'Latitude 5440', specifications: 'i7, 16 GB, 512 GB SSD' });
+    const detail = await admin.get(`/api/purchases/${res.body.id}`);
+    expect(detail.body.items.map((i: { brand: string; model: string }) => [i.brand, i.model])).toEqual([
+      ['Dell', 'Latitude 5440'],
+      ['Dell', 'Latitude 5440'],
+    ]);
+  });  it('accepts the boundaries: quantity 1 and 500, cost 0.00 and 999999999.99, today', async () => {
     expect((await admin.post('/api/purchases').send(body({ quantity: 1, unitCost: 0, purchaseDate: today }))).status).toBe(201);
     const big = await admin.post('/api/purchases').send(body({ quantity: 500, unitCost: '999999999.99' }));
     expect(big.status).toBe(201);

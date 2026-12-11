@@ -41,10 +41,10 @@ export function StockPage() {
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-wrap items-center justify-between gap-2">
+      <div className="page-header">
         <h1 className="text-2xl font-semibold">Office Stock</h1>
         {canManage && (
-          <div className="flex gap-2">
+          <div className="page-actions">
             <Button onClick={() => setReserveOpen(true)}>Reserve asset</Button>
             <Button variant="outline" onClick={() => setMoveOpen(true)}>Move asset</Button>
           </div>

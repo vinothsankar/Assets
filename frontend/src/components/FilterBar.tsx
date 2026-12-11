@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState, type FormEvent } from 'react';
 import { Button } from '@/components/ui/button';
 
 export const FILTER_DEBOUNCE_MS = 300;
-const control = 'h-9 rounded-md border bg-background px-3 text-sm';
+const control = 'h-10 w-full rounded-md border bg-background px-3 text-sm sm:h-9';
 
 export interface FilterOption {
   value: string;
@@ -72,12 +72,12 @@ function SearchInput({
   }, [text]);
 
   const input = (
-    <div>
-      <label htmlFor={field.id} className="block text-sm font-medium">{field.label}</label>
+    <div className="filter-wide sm:col-auto">
+      <label htmlFor={field.id} className="mb-1 block text-sm font-medium">{field.label}</label>
       <input
         id={field.id}
         type="search"
-        className={`${control} w-64`}
+        className={`${control} sm:w-64`}
         placeholder={field.placeholder}
         maxLength={field.maxLength ?? 100}
         value={text}
@@ -88,7 +88,7 @@ function SearchInput({
   if (!field.submit) return input;
   return (
     <form
-      className="flex items-end gap-2"
+      className="filter-wide flex items-end gap-2 sm:col-auto"
       onSubmit={(e: FormEvent) => {
         e.preventDefault();
         onCommit(text.trim());
@@ -114,7 +114,7 @@ export function FilterBar({
 }) {
   const active = fields.some((f) => (values[f.key] ?? '') !== '');
   return (
-    <div className="flex flex-wrap items-end gap-3" role="search">
+    <div className="filter-row" role="search">
       {fields.map((f) => {
         const value = values[f.key] ?? '';
         if (f.type === 'search') {
@@ -122,7 +122,7 @@ export function FilterBar({
         }
         return (
           <div key={f.key}>
-            <label htmlFor={f.id} className="block text-sm font-medium">{f.label}</label>
+            <label htmlFor={f.id} className="mb-1 block text-sm font-medium">{f.label}</label>
             {f.type === 'select' ? (
               <select id={f.id} className={control} value={value} onChange={(e) => onChange(f.key, e.target.value)}>
                 <option value="">{f.allLabel ?? 'All'}</option>
@@ -142,7 +142,7 @@ export function FilterBar({
           </div>
         );
       })}
-      {active && <Button variant="outline" onClick={onClear}>Clear filters</Button>}
+      {active && <Button variant="outline" className="filter-wide sm:col-auto" onClick={onClear}>Clear filters</Button>}
     </div>
   );
 }

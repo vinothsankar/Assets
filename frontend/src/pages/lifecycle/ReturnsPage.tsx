@@ -83,12 +83,12 @@ export function ReturnsPage() {
 
   return (
     <div className="space-y-4">
-      <div className="flex items-center justify-between">
+      <div className="page-header">
         <h1 className="text-2xl font-semibold">Asset Returns</h1>
         {canCreate && <Button onClick={() => setDialogOpen(true)}>Record return</Button>}
       </div>
 
-      <div className="flex flex-wrap items-end gap-3" role="search">
+      <div className="filter-row" role="search">
         <div>
           <label htmlFor="ret-f-search" className="block text-sm font-medium">Search</label>
           <input

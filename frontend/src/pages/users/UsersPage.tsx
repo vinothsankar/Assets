@@ -108,7 +108,7 @@ export function UsersPage() {
       cell: ({ row }: { row: { original: UserRow } }) => (
         <span>
           {row.original.fullName}
-          {row.original.isSelf && <span className="ml-2 rounded bg-muted px-1.5 py-0.5 text-xs text-muted-foreground">You</span>}
+          {row.original.isSelf && <span className="ml-2 whitespace-nowrap rounded bg-muted px-1.5 py-0.5 text-xs text-muted-foreground">You</span>}
         </span>
       ),
     },
@@ -117,7 +117,7 @@ export function UsersPage() {
       id: 'role',
       header: 'Role',
       cell: ({ row }: { row: { original: UserRow } }) => (
-        <span className="rounded-full bg-blue-100 px-2 py-0.5 text-xs font-medium text-blue-800 dark:bg-blue-900/40 dark:text-blue-300">
+        <span className="whitespace-nowrap rounded-full bg-blue-100 px-2 py-0.5 text-xs font-medium text-blue-800 dark:bg-blue-900/40 dark:text-blue-300">
           {row.original.roleName}
         </span>
       ),
@@ -127,9 +127,9 @@ export function UsersPage() {
       header: 'Status',
       cell: ({ row }: { row: { original: UserRow } }) =>
         row.original.isActive ? (
-          <span className="rounded-full bg-green-100 px-2 py-0.5 text-xs font-medium text-green-800 dark:bg-green-900/40 dark:text-green-300">Active</span>
+          <span className="whitespace-nowrap rounded-full bg-green-100 px-2 py-0.5 text-xs font-medium text-green-800 dark:bg-green-900/40 dark:text-green-300">Active</span>
         ) : (
-          <span className="rounded-full bg-gray-200 px-2 py-0.5 text-xs font-medium text-gray-800 dark:bg-gray-700 dark:text-gray-200">Inactive</span>
+          <span className="whitespace-nowrap rounded-full bg-gray-200 px-2 py-0.5 text-xs font-medium text-gray-800 dark:bg-gray-700 dark:text-gray-200">Inactive</span>
         ),
     },
     {
@@ -167,7 +167,7 @@ export function UsersPage() {
 
   return (
     <div className="space-y-4">
-      <div className="flex flex-wrap items-center justify-between gap-2">
+      <div className="page-header">
         <h1 className="text-2xl font-semibold">User Management</h1>
         {policy.canCreate && <Button onClick={() => setForm('new')}>Create user</Button>}
       </div>

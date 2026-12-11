@@ -50,9 +50,9 @@ export function EmployeesPage() {
 
   return (
     <div className="space-y-4">
-      <div className="flex items-center justify-between">
+      <div className="page-header">
         <h1 className="text-2xl font-semibold">Employees</h1>
-        <div className="flex gap-2">
+        <div className="page-actions">
           {canImport && (
             <Button variant="outline" onClick={() => navigate('/employees/import')}>Import employees</Button>
           )}

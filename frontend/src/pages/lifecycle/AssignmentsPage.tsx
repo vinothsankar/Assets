@@ -125,7 +125,7 @@ export function AssignmentsPage() {
 
   return (
     <div className="space-y-4">
-      <div className="flex items-center justify-between">
+      <div className="page-header">
         <h1 className="text-2xl font-semibold">Asset Assignments</h1>
         {canCreate && <Button onClick={() => setNewOpen(true)}>New assignment</Button>}
       </div>

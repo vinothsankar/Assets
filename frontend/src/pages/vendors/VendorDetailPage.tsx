@@ -129,22 +129,22 @@ export function VendorDetailPage() {
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="flex items-center gap-3">
+      <div className="page-header">
+        <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1">
           <h1 className="text-2xl font-semibold">{v.name}</h1>
           <span className="text-sm">{v.isActive ? 'Active' : 'Inactive'}</span>
         </div>
         {canManage && <Button variant="outline" onClick={() => navigate(`/vendors/${v.id}/edit`)}>Edit</Button>}
       </div>
 
-      <dl className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+      <dl className="grid grid-cols-2 gap-x-4 gap-y-3 lg:grid-cols-3">
         <Detail label="Contact person">{v.contactPerson}</Detail>
         <Detail label="Email">{v.email}</Detail>
         <Detail label="Phone">{v.phone}</Detail>
         <Detail label="GST number">{v.gstNumber}</Detail>
         <Detail label="Website">{v.website}</Detail>
         <Detail label="Address">{v.address}</Detail>
-        <div className="sm:col-span-2 lg:col-span-3"><Detail label="Remarks">{v.remarks}</Detail></div>
+        <div className="col-span-2 lg:col-span-3"><Detail label="Remarks">{v.remarks}</Detail></div>
       </dl>
 
       <SpendSection vendorId={v.id} />

@@ -186,7 +186,7 @@ export function LocationsPage() {
   const td = 'px-3 py-2';
   return (
     <div className="space-y-8">
-      <div className="flex items-center justify-between">
+      <div className="page-header">
         <h1 className="text-2xl font-semibold">Locations and departments</h1>
         <Link to="/settings" className="text-sm text-primary underline">Back to settings</Link>
       </div>
@@ -198,19 +198,19 @@ export function LocationsPage() {
         </div>
         {locations.error && <p role="alert" className="text-sm text-red-600">Could not load locations.</p>}
         <div className="overflow-x-auto rounded-md border">
-          <table className="w-full text-sm" aria-label="Locations">
+          <table className="stack-table w-full text-sm" aria-label="Locations">
             <thead className="bg-muted/50">
               <tr><th className={th}>Name</th><th className={th}>Type</th><th className={th}>Office</th><th className={th}>Address</th><th className={th}>Status</th><th className={th} /></tr>
             </thead>
             <tbody>
               {(locations.data ?? []).map((l) => (
                 <tr key={l.id} className="border-t">
-                  <td className={td}>{l.name}</td>
-                  <td className={`${td} capitalize`}>{l.type}</td>
-                  <td className={td}>{l.type === 'storage' ? nameOf(l.parentLocationId) : '—'}</td>
-                  <td className={td}>{l.address ?? '—'}</td>
-                  <td className={td}>{l.isActive ? 'Active' : 'Inactive'}</td>
-                  <td className={`${td} space-x-2 whitespace-nowrap text-right`}>
+                  <td data-label="Name" className={td}>{l.name}</td>
+                  <td data-label="Type" className={`${td} capitalize`}>{l.type}</td>
+                  <td data-label="Office" className={td}>{l.type === 'storage' ? nameOf(l.parentLocationId) : '—'}</td>
+                  <td data-label="Address" className={td}>{l.address ?? '—'}</td>
+                  <td data-label="Status" className={td}>{l.isActive ? 'Active' : 'Inactive'}</td>
+                  <td className={`${td} space-x-2 text-right sm:whitespace-nowrap`}>
                     {canLoc && (
                       <>
                         <Button size="sm" variant="outline" onClick={() => setEditLoc(l)}>Edit</Button>
@@ -237,16 +237,16 @@ export function LocationsPage() {
         </div>
         {departments.error && <p role="alert" className="text-sm text-red-600">Could not load departments.</p>}
         <div className="overflow-x-auto rounded-md border">
-          <table className="w-full text-sm" aria-label="Departments">
+          <table className="stack-table w-full text-sm" aria-label="Departments">
             <thead className="bg-muted/50">
               <tr><th className={th}>Name</th><th className={th}>Status</th><th className={th} /></tr>
             </thead>
             <tbody>
               {(departments.data ?? []).map((d) => (
                 <tr key={d.id} className="border-t">
-                  <td className={td}>{d.name}</td>
-                  <td className={td}>{d.isActive ? 'Active' : 'Inactive'}</td>
-                  <td className={`${td} space-x-2 whitespace-nowrap text-right`}>
+                  <td data-label="Name" className={td}>{d.name}</td>
+                  <td data-label="Status" className={td}>{d.isActive ? 'Active' : 'Inactive'}</td>
+                  <td className={`${td} space-x-2 text-right sm:whitespace-nowrap`}>
                     {canDep && (
                       <>
                         <Button size="sm" variant="outline" onClick={() => setEditDep(d)}>Edit</Button>

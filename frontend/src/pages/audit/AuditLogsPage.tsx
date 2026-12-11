@@ -14,7 +14,7 @@ import {
   type DiffKind,
 } from './api';
 
-const control = 'h-9 rounded-md border bg-background px-3 text-sm';
+const control = 'h-10 w-full rounded-md border bg-background px-3 text-sm sm:h-9 sm:w-auto';
 
 const fmt = (v: unknown) => (v === undefined ? '—' : typeof v === 'string' ? v : JSON.stringify(v));
 
@@ -149,7 +149,7 @@ export function AuditLogsPage() {
 
   return (
     <div className="space-y-4">
-      <div className="flex items-center justify-between">
+      <div className="page-header">
         <h1 className="text-2xl font-semibold">Audit Logs</h1>
         {canExport && (
           <Button onClick={onExport} disabled={exporting}>
@@ -158,18 +158,18 @@ export function AuditLogsPage() {
         )}
       </div>
 
-      <form onSubmit={apply} className="flex flex-wrap items-end gap-3" aria-label="Audit log filters">
+      <form onSubmit={apply} className="filter-row" aria-label="Audit log filters">
         <div>
           <label htmlFor="al-user" className="block text-sm font-medium">User</label>
-          <input id="al-user" className={`${control} w-48`} value={draft.user ?? ''} onChange={set('user')} />
+          <input id="al-user" className={`${control} sm:w-48`} value={draft.user ?? ''} onChange={set('user')} />
         </div>
         <div>
           <label htmlFor="al-action" className="block text-sm font-medium">Action</label>
-          <input id="al-action" className={`${control} w-48`} value={draft.action ?? ''} onChange={set('action')} />
+          <input id="al-action" className={`${control} sm:w-48`} value={draft.action ?? ''} onChange={set('action')} />
         </div>
         <div>
           <label htmlFor="al-type" className="block text-sm font-medium">Record type</label>
-          <input id="al-type" className={`${control} w-48`} value={draft.recordType ?? ''} onChange={set('recordType')} />
+          <input id="al-type" className={`${control} sm:w-48`} value={draft.recordType ?? ''} onChange={set('recordType')} />
         </div>
         <div>
           <label htmlFor="al-from" className="block text-sm font-medium">From</label>

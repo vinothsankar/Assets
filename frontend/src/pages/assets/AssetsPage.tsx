@@ -59,9 +59,9 @@ export function AssetsPage() {
 
   return (
     <div className="space-y-4">
-      <div className="flex items-center justify-between">
+      <div className="page-header">
         <h1 className="text-2xl font-semibold">Assets</h1>
-        <div className="flex gap-2">
+        <div className="page-actions">
           {canImport && <Button variant="outline" onClick={() => navigate('/assets/import')}>Import assets</Button>}
           {canCreate && <Button onClick={() => navigate('/assets/new')}>Add asset</Button>}
         </div>

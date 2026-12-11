@@ -354,7 +354,7 @@ router.get('/:id', requirePermission('purchases.view'), check({ params: idParams
     const purchase = await getPurchase(pool, id);
     const items = await pool.query(
       `SELECT i.line_no AS "lineNo", i.unit_price AS "unitPrice", a.id AS "assetId", a.asset_tag AS "assetTag",
-              a.name, a.model, a.specifications, a.serial_number AS "serialNumber", a.status
+              a.name, a.brand, a.model, a.specifications, a.serial_number AS "serialNumber", a.status
          FROM purchase_items i JOIN assets a ON a.id = i.asset_id
         WHERE i.purchase_id = $1 ORDER BY i.line_no`,
       [id],

@@ -99,21 +99,21 @@ export function AssetDetailPage() {
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="flex flex-wrap items-center gap-3">
+      <div className="page-header">
+        <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1">
           <h1 className="text-2xl font-semibold">{a.assetTag}</h1>
           <span className="text-lg">{a.name}</span>
           <StatusBadge kind="assetStatus" value={a.status} />
           <StatusBadge kind="condition" value={a.condition} />
         </div>
-        <div className="flex gap-2">
+        <div className="page-actions">
           {canAssign && a.status === 'available' && <Button onClick={() => setAssignOpen(true)}>Assign</Button>}
           {canUpdate && <Button variant="outline" onClick={() => navigate(`/assets/${a.id}/edit`)}>Edit</Button>}
         </div>
       </div>
       {canAssign && <AssignDialog open={assignOpen} onOpenChange={setAssignOpen} assetId={a.id} />}
 
-      <dl className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+      <dl className="grid grid-cols-2 gap-x-4 gap-y-3 lg:grid-cols-3">
         <Detail label="Category">{a.category}</Detail>
         <Detail label="Brand">{a.brand}</Detail>
         <Detail label="Model">{a.model}</Detail>
@@ -124,9 +124,9 @@ export function AssetDetailPage() {
         <Detail label="Storage location">{a.storageLocation}</Detail>
         <Detail label="Warranty start"><DateText value={a.warrantyStart} /></Detail>
         <Detail label="Warranty expiry"><DateText value={a.warrantyExpiry} /></Detail>
-        <div className="sm:col-span-2 lg:col-span-3"><Detail label="Specifications">{a.specifications}</Detail></div>
-        <div className="sm:col-span-2 lg:col-span-3"><Detail label="Description">{a.description}</Detail></div>
-        <div className="sm:col-span-2 lg:col-span-3"><Detail label="Remarks">{a.remarks}</Detail></div>
+        <div className="col-span-2 lg:col-span-3"><Detail label="Specifications">{a.specifications}</Detail></div>
+        <div className="col-span-2 lg:col-span-3"><Detail label="Description">{a.description}</Detail></div>
+        <div className="col-span-2 lg:col-span-3"><Detail label="Remarks">{a.remarks}</Detail></div>
       </dl>
 
       <section aria-labelledby="asset-history" className="space-y-2">

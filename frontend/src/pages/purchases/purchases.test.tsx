@@ -115,7 +115,7 @@ describe('schemas', () => {
 
   const ok = {
     vendorId: VID, categoryId: CID, name: 'Laptop', quantity: '2', unitCost: '100.50', taxAmount: '',
-    purchaseDate: '2024-01-01', invoiceNumber: '', poNumber: '', remarks: '', model: '', specifications: '', serialNumbers: ['a', 'A'],
+    purchaseDate: '2024-01-01', invoiceNumber: '', poNumber: '', remarks: '', brand: '', model: '', specifications: '', serialNumbers: ['a', 'A'],
   };
   it('enforces quantity 1-500, money format and duplicate serials', () => {
     expect(purchaseSchema.safeParse({ ...ok, serialNumbers: ['a', 'b'] }).success).toBe(true);

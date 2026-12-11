@@ -38,7 +38,7 @@ export function VendorsPage() {
 
   return (
     <div className="space-y-4">
-      <div className="flex items-center justify-between">
+      <div className="page-header">
         <h1 className="text-2xl font-semibold">Vendors</h1>
         {canManage && <Button onClick={() => navigate('/vendors/new')}>Add vendor</Button>}
       </div>

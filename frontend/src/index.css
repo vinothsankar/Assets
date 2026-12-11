@@ -32,3 +32,47 @@ body { @apply bg-background text-foreground antialiased; overflow-x: hidden; }
 img, svg, video, canvas { max-width: 100%; }
 input, select, textarea { max-width: 100%; }
 main { overflow-wrap: anywhere; }
+
+/* Page header: title on the left, actions on the right; stacks cleanly on phones. */
+@layer components {
+  .page-header { @apply flex flex-wrap items-center justify-between gap-x-4 gap-y-3; }
+  .page-header h1 { @apply min-w-0 text-xl font-semibold sm:text-2xl; overflow-wrap: break-word; }
+  .page-actions { @apply flex flex-wrap gap-2; }
+  .page-actions > *, .page-header > button { @apply max-sm:flex-1; }
+  .page-header > button { @apply max-sm:w-full; }
+  /* Filter areas: two columns on phones, a wrapping row on larger screens. */
+  .filter-row { @apply grid grid-cols-2 gap-3 sm:flex sm:flex-wrap sm:items-end; }
+  .filter-row > * { @apply min-w-0; }
+  .filter-wide { @apply col-span-2; }
+}
+main h1, main h2 { overflow-wrap: break-word; }
+@media (max-width: 767px) {
+  /* 16px inputs stop iOS from zooming the page when a field is focused. */
+  input, select, textarea { font-size: 16px; }
+  button, [role='button'], a { -webkit-tap-highlight-color: transparent; }
+}
+tbody tr:hover { background-color: hsl(var(--muted) / 0.5); }
+
+/* Plain tables: never crush columns letter by letter; scroll sideways inside their wrapper instead. */
+main table:not(.stack-table) { min-width: max-content; }
+main table td, main table th { overflow-wrap: normal; }
+main table td { overflow-wrap: break-word; }
+
+/* Phones: a "stack-table" turns each row into a card (labels come from each cell's data-label). */
+@media (max-width: 767px) {
+  table.stack-table { min-width: 0; width: 100%; }
+  table.stack-table thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+  table.stack-table, table.stack-table tbody, table.stack-table tr { display: block; width: 100%; }
+  table.stack-table tr { padding: 0.75rem; border-top: 1px solid hsl(var(--border)); }
+  table.stack-table tbody tr:first-child { border-top: 0; }
+  table.stack-table td {
+    display: flex; justify-content: space-between; align-items: flex-start; gap: 1rem;
+    padding: 0.25rem 0; text-align: right; overflow-wrap: anywhere;
+  }
+  table.stack-table td[data-label]::before {
+    content: attr(data-label); flex-shrink: 0; text-align: left; font-size: 0.75rem;
+    color: hsl(var(--muted-foreground)); padding-top: 0.15rem;
+  }
+  table.stack-table td:not([data-label]) { justify-content: flex-end; }
+  table.stack-table td[colspan] { justify-content: center; text-align: center; }
+}

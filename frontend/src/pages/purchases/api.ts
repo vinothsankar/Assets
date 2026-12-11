@@ -22,6 +22,7 @@ export interface PurchaseItem {
   assetId: string;
   assetTag: string;
   name: string;
+  brand: string | null;
   model: string | null;
   specifications: string | null;
   serialNumber: string | null;
@@ -88,6 +89,7 @@ export const purchaseSchema = z
     invoiceNumber: z.string().trim().max(100, 'Invoice number must be at most 100 characters'),
     poNumber: z.string().trim().max(100, 'PO number must be at most 100 characters'),
     remarks: z.string().trim().max(1000, 'Remarks must be at most 1000 characters'),
+    brand: z.string().trim().max(100, 'Brand must be at most 100 characters'),
     model: z.string().trim().max(100, 'Model must be at most 100 characters'),
     specifications: z.string().trim().max(2000, 'Specifications must be at most 2000 characters'),
     serialNumbers: z.array(z.string().max(MAX_SERIAL_LENGTH, `Serial number must be at most ${MAX_SERIAL_LENGTH} characters`).optional()),
@@ -118,6 +120,7 @@ export function toPurchaseFormData(v: PurchaseFormValues, invoice: File | null):
   fd.set('vendorId', v.vendorId);
   fd.set('categoryId', v.categoryId);
   fd.set('name', v.name);
+  if (v.brand) fd.set('brand', v.brand);
   if (v.model) fd.set('model', v.model);
   if (v.specifications) fd.set('specifications', v.specifications);
   fd.set('quantity', String(qty));

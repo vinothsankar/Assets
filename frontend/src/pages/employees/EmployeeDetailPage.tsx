@@ -49,7 +49,7 @@ function AssignmentTable({
 }) {
   return (
     <div className="overflow-x-auto rounded-md border">
-      <table className="w-full text-sm">
+      <table className="stack-table w-full text-sm">
         <thead className="bg-muted text-left">
           <tr>
             <th scope="col" className="px-3 py-2">Asset tag</th>
@@ -66,10 +66,10 @@ function AssignmentTable({
         <tbody>
           {rows.map((a) => (
             <tr key={a.id} className="border-t">
-              <td className="px-3 py-2">{a.assetTag}</td>
-              <td className="px-3 py-2">{a.assetName}</td>
-              <td className="px-3 py-2"><DateText value={a.assignmentDate} /></td>
-              <td className="px-3 py-2">
+              <td data-label="Asset tag" className="px-3 py-2">{a.assetTag}</td>
+              <td data-label="Asset" className="px-3 py-2">{a.assetName}</td>
+              <td data-label="Assigned" className="px-3 py-2"><DateText value={a.assignmentDate} /></td>
+              <td data-label={history ? 'Returned' : 'Exit flag'} className="px-3 py-2">
                 {history ? (
                   a.returnedAt ? <DateText value={a.returnedAt} /> : <span>Not returned</span>
                 ) : (
@@ -128,20 +128,20 @@ export function EmployeeDetailPage() {
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="flex items-center gap-3">
+      <div className="page-header">
+        <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1">
           <h1 className="text-2xl font-semibold">{e.fullName}</h1>
           <StatusBadge kind="employeeStatus" value={e.status} />
           {flagged > 0 && <ExitFlag flag="return_pending" />}
         </div>
-        <div className="flex gap-2">
+        <div className="page-actions">
           {canUpdate && <Button variant="outline" onClick={() => navigate(`/employees/${e.id}/edit`)}>Edit</Button>}
           {canAssign && e.status === 'active' && <Button onClick={() => setAssignOpen(true)}>Assign assets</Button>}
           {canStatus && <Button variant="outline" onClick={() => setStatusOpen(true)}>Change status</Button>}
         </div>
       </div>
 
-      <dl className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+      <dl className="grid grid-cols-2 gap-x-4 gap-y-3 lg:grid-cols-3">
         <Detail label="Employee code">{e.employeeCode}</Detail>
         <Detail label="Work email">{e.workEmail}</Detail>
         <Detail label="Contact number">{e.contactNumber}</Detail>

@@ -76,7 +76,7 @@ export function ImportPage({ kind }: { kind: ImportKind }) {
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-wrap items-center justify-between gap-2">
+      <div className="page-header">
         <h1 className="text-2xl font-semibold">{title}</h1>
         <Link to={back} className="text-sm text-primary underline">Back to {kind}</Link>
       </div>

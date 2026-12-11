@@ -135,7 +135,7 @@ export function CategoriesPage({ canManage = true }: { canManage?: boolean }) {
 
   return (
     <div className="space-y-4">
-      <div className="flex items-center justify-between">
+      <div className="page-header">
         <h1 className="text-2xl font-semibold">Asset Categories</h1>
         {canManage && <Button onClick={() => setEditing('new')}>Add category</Button>}
       </div>

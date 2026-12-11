@@ -16,7 +16,7 @@ import {
   type ReportSummary,
 } from './api';
 
-const control = 'h-9 rounded-md border bg-background px-3 text-sm';
+const control = 'h-10 w-full rounded-md border bg-background px-3 text-sm sm:h-9 sm:w-auto';
 
 function FilterInput({
   reportKey,
@@ -37,7 +37,7 @@ function FilterInput({
     <div>
       <label htmlFor={id} className="block text-sm font-medium">{spec.label}</label>
       {spec.kind === 'select' ? (
-        <select id={id} className={`${control} w-48`} value={value} onChange={(e) => onChange(e.target.value)}>
+        <select id={id} className={`${control} sm:w-48`} value={value} onChange={(e) => onChange(e.target.value)}>
           <option value="">All</option>
           {options.map((o) => (
             <option key={o.value} value={o.value}>{o.label}</option>
@@ -46,7 +46,7 @@ function FilterInput({
       ) : (
         <input
           id={id}
-          className={`${control} w-48`}
+          className={`${control} sm:w-48`}
           type={spec.kind === 'date' ? 'date' : spec.kind === 'number' ? 'number' : 'text'}
           min={spec.min}
           max={spec.max}
@@ -125,7 +125,7 @@ function ReportView({ report, canExport }: { report: ReportSummary; canExport: b
         )}
       </div>
 
-      <form onSubmit={apply} className="flex flex-wrap items-end gap-3" aria-label="Report filters">
+      <form onSubmit={apply} className="filter-row" aria-label="Report filters">
         {fields.map((f) => (
           <FilterInput
             key={f}

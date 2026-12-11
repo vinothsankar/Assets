@@ -47,7 +47,7 @@ export function PurchaseDetailPage() {
         Purchase {p.invoiceNumber ? p.invoiceNumber : <DateText value={p.purchaseDate} />}
       </h1>
 
-      <dl className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+      <dl className="grid grid-cols-2 gap-x-4 gap-y-3 lg:grid-cols-3">
         <Detail label="Vendor">
           {canViewVendor ? (
             <Link className="text-primary underline" to={`/vendors/${p.vendorId}`}>{p.vendor}</Link>
@@ -62,7 +62,7 @@ export function PurchaseDetailPage() {
         <Detail label="Subtotal"><MoneyText value={p.subtotal} currency={p.currency} /></Detail>
         <Detail label="Tax"><MoneyText value={p.taxAmount} currency={p.currency} /></Detail>
         <Detail label="Total"><MoneyText value={p.totalAmount} currency={p.currency} className="font-semibold" /></Detail>
-        <div className="sm:col-span-2 lg:col-span-3"><Detail label="Remarks">{p.remarks}</Detail></div>
+        <div className="col-span-2 lg:col-span-3"><Detail label="Remarks">{p.remarks}</Detail></div>
       </dl>
 
       <section aria-labelledby="pur-items" className="space-y-2">
@@ -71,11 +71,12 @@ export function PurchaseDetailPage() {
           <p className="text-sm text-muted-foreground">No assets on this purchase.</p>
         ) : (
           <div className="overflow-x-auto rounded-md border">
-            <table className="w-full text-sm">
+            <table className="stack-table w-full text-sm">
               <thead className="bg-muted text-left">
                 <tr>
                   <th scope="col" className="px-3 py-2">Asset tag</th>
                   <th scope="col" className="px-3 py-2">Name</th>
+            <th scope="col" className="px-3 py-2">Brand</th>
             <th scope="col" className="px-3 py-2">Model</th>
             <th scope="col" className="px-3 py-2">Specifications</th>
                   <th scope="col" className="px-3 py-2">Serial number</th>
@@ -86,19 +87,20 @@ export function PurchaseDetailPage() {
               <tbody>
                 {p.items.map((i) => (
                   <tr key={i.assetId} className="border-t">
-                    <td className="px-3 py-2">
+                    <td data-label="Asset tag" className="px-3 py-2">
                       {canViewAssets ? (
                         <Link className="text-primary underline" to={`/assets/${i.assetId}`}>{i.assetTag}</Link>
                       ) : (
                         i.assetTag
                       )}
                     </td>
-                    <td className="px-3 py-2">{i.name}</td>
-              <td className="px-3 py-2">{i.model ?? '—'}</td>
-              <td className="max-w-xs whitespace-pre-wrap px-3 py-2">{i.specifications ?? '—'}</td>
-                    <td className="px-3 py-2">{i.serialNumber ?? '—'}</td>
-                    <td className="px-3 py-2"><StatusBadge kind="assetStatus" value={i.status as never} /></td>
-                    <td className="px-3 py-2"><MoneyText value={i.unitPrice} currency={p.currency} /></td>
+                    <td data-label="Name" className="px-3 py-2">{i.name}</td>
+              <td data-label="Brand" className="px-3 py-2">{i.brand ?? '—'}</td>
+              <td data-label="Model" className="px-3 py-2">{i.model ?? '—'}</td>
+              <td data-label="Specifications" className="px-3 py-2 md:max-w-xs md:whitespace-pre-wrap">{i.specifications ?? '—'}</td>
+                    <td data-label="Serial number" className="px-3 py-2">{i.serialNumber ?? '—'}</td>
+                    <td data-label="Status" className="px-3 py-2"><StatusBadge kind="assetStatus" value={i.status as never} /></td>
+                    <td data-label="Unit cost" className="px-3 py-2"><MoneyText value={i.unitPrice} currency={p.currency} /></td>
                   </tr>
                 ))}
               </tbody>
