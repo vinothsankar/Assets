@@ -2,7 +2,8 @@ import { useEffect, useState, type FormEvent } from 'react';
 import { LoadingState } from '@/components/LoadingState';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { ApiError, apiPost, toFieldErrors, type FieldErrors } from '@/api/client';
-import { AcknowledgementInput } from '@/components/SignaturePad';
+import { useAuth } from '@/auth/AuthProvider';
+import { AcknowledgementInput } from '@/components/AcknowledgementInput';
 import { ConfirmDialog } from '@/components/ConfirmDialog';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog';
@@ -41,6 +42,10 @@ export function AssignDialog({
   assetId?: string;
 }) {
   const qc = useQueryClient();
+  // The acknowledging person is always the signed-in user; the server records it from the session too.
+  const { user } = useAuth();
+  const userName = (user?.fullName ?? user?.name ?? '').trim();
+  const typedAck: Acknowledgement | null = userName ? { type: 'typed', name: userName } : null;
   const [employeeId, setEmployeeId] = useState(fixedEmployeeId ?? '');
   const [selected, setSelected] = useState<string[]>(preselectedAssetId ? [preselectedAssetId] : []);
   const [filter, setFilter] = useState('');
@@ -48,7 +53,7 @@ export function AssignDialog({
   const [condition, setCondition] = useState('good');
   const [accessories, setAccessories] = useState('');
   const [remarks, setRemarks] = useState('');
-  const [ack, setAck] = useState<Acknowledgement | null>(null);
+  const [ack, setAck] = useState<Acknowledgement | null>(typedAck);
   const [errors, setErrors] = useState<FieldErrors>({});
   const [formError, setFormError] = useState<string | null>(null);
   const [unavailable, setUnavailable] = useState<string[]>([]);
@@ -67,12 +72,13 @@ export function AssignDialog({
     setCondition('good');
     setAccessories('');
     setRemarks('');
-    setAck(null);
+    setAck(typedAck);
     setErrors({});
     setFormError(null);
     setUnavailable([]);
     setCreated(null);
-  }, [open, fixedEmployeeId, preselectedAssetId]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open, fixedEmployeeId, preselectedAssetId, userName]);
 
   const list = assets.data ?? [];
   const visible = list.filter((a) => {
@@ -268,7 +274,7 @@ export function AssignDialog({
         <Field id="asg-remarks" label="Remarks" error={errors.remarks}>
           <textarea id="asg-remarks" className={area} maxLength={1000} value={remarks} onChange={(e) => setRemarks(e.target.value)} />
         </Field>
-        <AcknowledgementInput onChange={setAck} error={errors.acknowledgement} />
+        <AcknowledgementInput userName={userName} onChange={setAck} error={errors.acknowledgement} />
       </DialogShell>
 
       <ConfirmDialog

@@ -13,8 +13,8 @@ const storageDir = mkdtempSync(path.join(tmpdir(), 'itam-ack-'));
 process.env.STORAGE_LOCAL_DIR = storageDir;
 let app: Awaited<ReturnType<typeof createTestApp>>;
 let admin: Awaited<ReturnType<typeof authenticatedClient>>;
-let viewer: Awaited<ReturnType<typeof authenticatedClient>>;
 let adminId: string;
+let viewer: Awaited<ReturnType<typeof authenticatedClient>>;
 let deptId: string;
 let catId: string;
 let empId: string;
@@ -135,7 +135,6 @@ describe('POST /api/assignments', () => {
       [{ employeeId: empId, assetTags: Array.from({ length: 51 }, (_, i) => `T-${i}`) }, 'assetTags'],
       [{ employeeId: empId, assetTags: ['A-1', 'a-1'] }, 'assetTags.1'],
       [{ employeeId: empId, assetTags: ['A-1'], assignmentDate: tomorrow }, 'assignmentDate'],
-      [{ employeeId: empId, assetTags: ['A-1'], acknowledgement: { type: 'typed', name: ' ' } }, 'acknowledgement.name'],
       [{ employeeId: empId, assetTags: ['A-1'], acknowledgement: { type: 'typed', name: 'x'.repeat(101) } }, 'acknowledgement.name'],
       [{ employeeId: empId, assetTags: ['A-1'], acknowledgement: { type: 'drawn', imageBase64: 'AAAA' } }, 'acknowledgement.imageBase64'],
       [{ employeeId: 'bad', assetTags: ['A-1'] }, 'employeeId'],
@@ -158,17 +157,34 @@ describe('POST /api/assignments', () => {
     expect(res.status).toBe(422);
   });
 
-  it('stores a typed acknowledgement', async () => {
+  it('records the signed-in user as the typed acknowledgement and ignores any name the client sends', async () => {
     await makeAsset('A-1');
-    const res = await admin
-      .post('/api/assignments')
-      .send({ employeeId: empId, assetTags: ['A-1'], acknowledgement: { type: 'typed', name: ' Emp One ' } });
-    expect(res.status).toBe(201);
+    await makeAsset('A-2');
+    await owner.query(`UPDATE users SET full_name = 'Admin Person' WHERE id = $1`, [adminId]);
+    const who = 'Admin Person';
+    expect(who).toBeTruthy();
+    // Names sent by the client (including a spoofed one) are ignored; so is omitting the name.
+    for (const [tag, ack] of [
+      ['A-1', { type: 'typed', name: 'Somebody Else' }],
+      ['A-2', { type: 'typed' }],
+    ] as const) {
+      const res = await admin.post('/api/assignments').send({ employeeId: empId, assetTags: [tag], acknowledgement: ack });
+      expect(res.status, tag).toBe(201);
+    }
     const r = await owner.query(`SELECT acknowledgement_type t, acknowledgement_name n FROM asset_assignments`);
-    expect(r.rows[0]).toEqual({ t: 'typed', n: 'Emp One' });
+    expect(r.rows).toHaveLength(2);
+    for (const row of r.rows) expect(row).toEqual({ t: 'typed', n: who });
   });
-
-  it('stores a drawn PNG once for the batch', async () => {
+  it('uses each logged-in user\'s own name', async () => {
+    await makeAsset('A-1');
+    const other = await createUser(owner, { roleKey: 'it_admin' });
+    await owner.query(`UPDATE users SET full_name = 'Priya Sharma' WHERE id = $1`, [other.id]);
+    const client = await authenticatedClient(app, other);
+    const res = await client.post('/api/assignments').send({ employeeId: empId, assetTags: ['A-1'], acknowledgement: { type: 'typed' } });
+    expect(res.status).toBe(201);
+    const r = await owner.query(`SELECT acknowledgement_name n FROM asset_assignments`);
+    expect(r.rows[0].n).toBe('Priya Sharma');
+  });  it('stores a drawn PNG once for the batch', async () => {
     await makeAsset('A-1');
     await makeAsset('A-2');
     const res = await admin.post('/api/assignments').send({

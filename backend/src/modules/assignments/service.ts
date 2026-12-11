@@ -17,6 +17,8 @@ export type Condition = 'new' | 'good' | 'fair' | 'damaged';
 export interface Actor {
   userId: string;
   userEmail: string;
+  /** Full name of the signed-in user (from the session). Recorded as the typed acknowledgement. */
+  userName?: string;
   ip?: string | null;
   userAgent?: string | null;
   requestId?: string | null;
@@ -30,7 +32,9 @@ export interface AssignInput {
   conditionAtAssignment?: Condition;
   accessoriesIncluded?: string | null;
   remarks?: string | null;
-  acknowledgement?: { type: 'typed'; name: string } | { type: 'drawn'; imageBase64: string };
+  /** For 	yped, any 
+ame sent by the client is ignored: the signed-in user's name is recorded. */
+  acknowledgement?: { type: 'typed'; name?: string } | { type: 'drawn'; imageBase64: string };
 }
 
 export interface AssignResult {
@@ -122,7 +126,8 @@ export async function assign(pool: pg.Pool, actor: Actor, input: AssignInput): P
       let fileId: string | null = null;
       let ackName: string | null = null;
       const ack = input.acknowledgement;
-      if (ack?.type === 'typed') ackName = ack.name;
+      // Never trust the client for who acknowledged: use the authenticated user from the session.
+      if (ack?.type === 'typed') ackName = actor.userName?.trim() || actor.userEmail;
       if (ack?.type === 'drawn') {
         const png = decodeSignaturePng(ack.imageBase64);
         if (!png) throw unprocessable({ 'acknowledgement.imageBase64': 'Signature must be a PNG of up to 500 KB' });

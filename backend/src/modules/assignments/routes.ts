@@ -45,13 +45,10 @@ const idList = z
 const acknowledgement = z.discriminatedUnion(
   'type',
   [
+    // The name is taken from the signed-in user's session; a value sent by the client is ignored.
     z.object({
       type: z.literal('typed'),
-      name: z
-        .string('Name is required')
-        .trim()
-        .min(1, 'Name is required')
-        .max(100, 'Name must be at most 100 characters'),
+      name: z.string().max(100, 'Name must be at most 100 characters').optional(),
     }),
     z.object({
       type: z.literal('drawn'),
@@ -126,6 +123,7 @@ router.post('/', requirePermission('assignments.create'), validateBody(createBod
       {
         userId: req.auth!.user.id,
         userEmail: req.auth!.user.email,
+        userName: req.auth!.user.fullName,
         ip: req.ip ?? null,
         userAgent: req.get('user-agent')?.slice(0, 500) ?? null,
         requestId: String(req.id),

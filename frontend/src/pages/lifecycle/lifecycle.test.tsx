@@ -4,7 +4,7 @@ import userEvent from '@testing-library/user-event';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { MemoryRouter } from 'react-router-dom';
 import { AuthContext } from '@/auth/AuthProvider';
-import { AcknowledgementInput } from '@/components/SignaturePad';
+import { AcknowledgementInput } from '@/components/AcknowledgementInput';
 import type { Employee, EmployeeAssignment } from '@/pages/employees/api';
 import { AssignDialog } from './AssignDialog';
 import { AssignmentsPage } from './AssignmentsPage';
@@ -67,7 +67,7 @@ function mockApi(extra?: (url: string, method: string, body: any) => Response | 
 function renderUi(ui: React.ReactNode, perms: string[] = []) {
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   const value = {
-    status: 'authenticated' as const, user: null, permissions: new Set(perms),
+    status: 'authenticated' as const, user: { id: 'me', email: 'maya@x.com', fullName: 'Maya Nair' }, permissions: new Set(perms),
     sessionExpired: false, login: async () => {}, logout: async () => {},
   };
   return render(
@@ -111,24 +111,29 @@ describe('lifecycle schemas', () => {
 });
 
 describe('AcknowledgementInput', () => {
-  it('emits a typed acknowledgement and offers a signature pad', async () => {
+  it('shows only "My name" with the signed-in name read-only, and reports it', async () => {
     const onChange = vi.fn();
-    render(<AcknowledgementInput onChange={onChange} />);
-    await userEvent.type(screen.getByLabelText('Acknowledgement name'), 'Asha');
-    expect(onChange).toHaveBeenLastCalledWith({ type: 'typed', name: 'Asha' });
-    await userEvent.click(screen.getByLabelText('Draw signature'));
-    expect(onChange).toHaveBeenLastCalledWith(null);
-    expect(screen.getByLabelText('Signature pad')).toBeInTheDocument();
+    render(<AcknowledgementInput userName="Asha Rao" onChange={onChange} />);
+    const field = screen.getByLabelText('Acknowledged by', { selector: 'input:not([type=radio])' });
+    expect(field).toHaveValue('Asha Rao');
+    expect(field).toHaveAttribute('readonly');
+    await userEvent.type(field, 'Someone Else');
+    expect(field).toHaveValue('Asha Rao');
+    expect(screen.getAllByRole('radio')).toHaveLength(1);
+    expect(screen.getByLabelText('My name')).toBeChecked();
+    expect(screen.queryByLabelText('Draw signature')).toBeNull();
+    expect(screen.queryByLabelText('Signature pad')).toBeNull();
+    expect(onChange).toHaveBeenLastCalledWith({ type: 'typed', name: 'Asha Rao' });
   });
 });
-
 describe('AssignDialog', () => {
   it('lists only available assets and posts the selected asset ids after confirmation', async () => {
     const calls = mockApi();
     renderUi(<AssignDialog open onOpenChange={() => {}} employeeId={EMP} employeeName="Asha Rao" />, ['assignments.create']);
     await userEvent.click(await screen.findByLabelText(/LAP-0001/));
     await userEvent.click(screen.getByLabelText(/LAP-0002/));
-    await userEvent.type(screen.getByLabelText('Acknowledgement name'), 'Asha Rao');
+    // The acknowledging name is the signed-in user's, filled in and read-only.
+    expect(screen.getByLabelText('Acknowledged by', { selector: 'input:not([type=radio])' })).toHaveValue('Maya Nair');
     await userEvent.click(screen.getByRole('button', { name: 'Assign' }));
     const confirm = await screen.findByRole('alertdialog').catch(() => null);
     void confirm;
@@ -140,7 +145,7 @@ describe('AssignDialog', () => {
       employeeId: EMP,
       assetIds: [A1, A2],
       conditionAtAssignment: 'good',
-      acknowledgement: { type: 'typed', name: 'Asha Rao' },
+      acknowledgement: { type: 'typed', name: 'Maya Nair' },
     });
     expect(calls.some((c) => c.url.startsWith('/api/assets') && c.url.includes('status=available'))).toBe(true);
     expect(await screen.findByRole('link', { name: 'Download receipt LAP-0001' })).toHaveAttribute(
